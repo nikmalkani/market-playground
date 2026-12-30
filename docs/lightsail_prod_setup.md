@@ -47,6 +47,33 @@ sudo systemctl enable --now spx-backtest-prod.service
 sudo systemctl enable --now spx-sqlite-backup.timer
 ```
 
+### S3 backup
+
+For off-host backups, use a private S3 bucket in the instance's AWS region.
+Keep bucket versioning disabled for a latest-only backup and configure S3
+Lifecycle to abort incomplete multipart uploads. Give the service's AWS
+identity access to the single backup object. It needs `s3:PutObject` and
+`s3:AbortMultipartUpload`. An identity that downloads the backup also needs
+`s3:GetObject`. Use the instance role when available.
+
+Install Boto3 for the Python interpreter used by the backup service. Set these
+values in the service environment, using the bucket and region for your instance:
+
+```env
+S3_BACKUP_URI=s3://your-private-backup-bucket/spx-options.sqlite
+AWS_DEFAULT_REGION=us-west-2
+```
+
+The backup process checks a consistent temporary SQLite copy and uploads it
+to the same object key. S3 publishes the replacement after the upload
+completes. Stage the copy on a disk with enough room for the database plus
+1 GiB of headroom. `BACKUP_PATH` selects the staging parent directory.
+
+Run the backup service once before retiring the old local mirror. Download the
+S3 object to a separate scratch path, run `PRAGMA quick_check;`, and verify the
+latest timestamp in both snapshot tables. Restore by copying the verified file
+to the live database path while the collector and app are stopped.
+
 ## 4. Install Caddy config
 
 ```bash
