@@ -8,3 +8,6 @@ Group=appuser
 WorkingDirectory=/opt/spx-data-collector
 EnvironmentFile=/opt/spx-data-collector/.env
 ExecStart=/opt/spx-data-collector/scripts/backup_sqlite.sh
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7

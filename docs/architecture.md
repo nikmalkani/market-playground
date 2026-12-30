@@ -55,9 +55,10 @@ checked-in systemd examples cover the web app and SQLite backup timer. The
 collector service referenced by the deployment docs is installed separately on
 the production host.
 
-The backup script makes an initial consistent SQLite copy, then appends newer
-rows from the two snapshot tables. It is intended for append-only snapshots and
-is not a full backup of the strategy-share database.
+The local backup script makes an initial consistent SQLite copy, then appends
+newer rows from the two snapshot tables. In S3 mode, each run publishes a
+consistent SQLite snapshot to a single object. The strategy-share database
+is backed up separately if needed.
 
 ## Local review and deployment
 

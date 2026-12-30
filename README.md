@@ -181,6 +181,8 @@ Run it manually with:
 
 Keep the backup file on a separate disk or object store for disaster recovery. This local single-file mirror is not a substitute for an off-host backup.
 
+Set `S3_BACKUP_URI` to upload one consistent SQLite snapshot to a private S3 object on each run. Use the same object key and a bucket that has never had versioning enabled to retain only the latest backup. The upload uses a temporary file and requires room for one database copy plus 1 GiB of free space. See the [deployment notes](docs/lightsail_prod_setup.md#s3-backup) for setup and restore checks.
+
 ## Deployment Shape
 
 The public deployment path looks like this:

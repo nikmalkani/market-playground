@@ -2,6 +2,7 @@ import sqlite3
 import tempfile
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 
 from scripts import backup_sqlite
 
@@ -65,6 +66,35 @@ class BackupSqliteTests(unittest.TestCase):
         backup_sqlite.run(self.source, self.backup)
         result = backup_sqlite.run(self.source, self.backup)
         self.assertEqual(result["inserted"], {"spx_market_snapshots": 0, "spx_option_snapshots": 0})
+
+    def test_s3_uploads_a_complete_snapshot_and_cleans_up_on_failure(self):
+        uri = "s3://market-backups/latest.sqlite"
+        published = []
+
+        def publish(snapshot, bucket, key):
+            self.assertEqual((bucket, key), ("market-backups", "latest.sqlite"))
+            with sqlite3.connect(snapshot) as db:
+                published.append(db.execute("SELECT MAX(id) FROM spx_market_snapshots").fetchone()[0])
+
+        with patch.object(backup_sqlite, "publish_s3_snapshot", side_effect=publish):
+            backup_sqlite.upload_s3_backup(self.source, self.backup, uri)
+        self.assertEqual(published, [2])
+
+        with patch.object(backup_sqlite, "publish_s3_snapshot", side_effect=OSError("upload failed")):
+            with self.assertRaisesRegex(OSError, "upload failed"):
+                backup_sqlite.upload_s3_backup(self.source, self.backup, uri)
+
+        self.assertEqual(list(self.backup.parent.glob("*.s3-staging")), [])
+        self.assertFalse(self.backup.exists())
+
+    def test_s3_does_not_publish_a_snapshot_with_empty_options(self):
+        with sqlite3.connect(self.source) as db:
+            db.execute("DELETE FROM spx_option_snapshots")
+
+        with patch.object(backup_sqlite, "publish_s3_snapshot") as publish:
+            with self.assertRaisesRegex(sqlite3.DatabaseError, "no rows in spx_option_snapshots"):
+                backup_sqlite.upload_s3_backup(self.source, self.backup, "s3://market-backups/latest.sqlite")
+        publish.assert_not_called()
 
 
 if __name__ == "__main__":
